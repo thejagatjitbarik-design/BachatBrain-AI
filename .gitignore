@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment variables (NEVER commit real API keys to GitHub)
+.env
+.env.local
+.env.*.local
+
+# Build output
+dist/
+
+# Local SQLite database & user runtime data
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

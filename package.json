@@ -4,6 +4,9 @@
   "description": "Daily & monthly income, expense control, overspend alerts, and OpenAI-powered savings brain for salaried & gig workers.",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "concurrently -n API,WEB -c cyan,green \"node --watch server/index.js\" \"vite\"",
     "dev:api": "node --watch server/index.js",
@@ -13,19 +16,19 @@
     "test": "node --test server/tests/*.test.js"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@vitejs/plugin-react": "^4.3.4",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "lucide-react": "^0.475.0",
     "openai": "^4.85.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.0.9",
-    "@vitejs/plugin-react": "^4.3.4",
-    "concurrently": "^9.1.2",
+    "react-dom": "^18.3.1",
     "tailwindcss": "^4.0.9",
     "vite": "^6.2.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
   }
 }

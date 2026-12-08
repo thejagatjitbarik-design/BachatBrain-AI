@@ -56,6 +56,7 @@ A multi-user daily & monthly income, expense control, overspend-alert, and OpenA
 - `README.md`
 - `package.json`
 - `package-lock.json`
+- `render.yaml`
 - `vite.config.js`
 - `index.html`
 - `server/` (`app.js`, `auth.js`, `index.js`, `db.js`, `analytics.js`, `aiAdvisor.js`, `tests/analytics.test.js`)

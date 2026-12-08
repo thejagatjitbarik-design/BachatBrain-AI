@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: bachatbrain-ai
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: ADMIN_NAME
+        value: Platform Admin
+      - key: ADMIN_PHONE
+        value: "9999999999"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_PROJECT_ID
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini

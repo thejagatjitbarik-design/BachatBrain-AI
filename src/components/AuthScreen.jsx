@@ -347,7 +347,15 @@ export function AuthScreen({ onAuthenticated, language, onLanguageChange, t }) {
       </div>
 
       <div className="max-w-5xl w-full mx-auto text-center text-[11px] text-slate-500">
-        All user profiles and transactions start clean with zero dummy data.
+        All user profiles and transactions start clean with zero dummy data · Powered by{' '}
+        <a
+          href="https://digitalmasw.com"
+          target="_blank"
+          rel="noreferrer"
+          className="text-emerald-400 hover:underline font-medium"
+        >
+          Team DigitalMasW
+        </a>
       </div>
     </div>
   );

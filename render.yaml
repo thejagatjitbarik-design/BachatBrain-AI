@@ -11,6 +11,10 @@ services:
         value: 24.22.1
       - key: AUTH_SECRET
         generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: bachatbrain
       - key: ADMIN_NAME
         value: Platform Admin
       - key: ADMIN_PHONE

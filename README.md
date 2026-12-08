@@ -59,7 +59,7 @@ A multi-user daily & monthly income, expense control, overspend-alert, and OpenA
 - `render.yaml`
 - `vite.config.js`
 - `index.html`
-- `server/` (`app.js`, `auth.js`, `index.js`, `db.js`, `analytics.js`, `aiAdvisor.js`, `tests/analytics.test.js`)
+- `server/` (`app.js`, `auth.js`, `index.js`, `db.js`, `store.js`, `analytics.js`, `aiAdvisor.js`, `tests/analytics.test.js`)
 - `src/` (`main.jsx`, `App.jsx`, `api.js`, `i18n.js`, `index.css`, `components/AuthScreen.jsx`, `components/AdminPanel.jsx`, `components/Charts.jsx`, `components/AISavingsBrain.jsx`, `components/FormattedMarkdown.jsx`, `components/Modals.jsx`)
 
 **NEVER upload these to GitHub (already excluded in `.gitignore`):**

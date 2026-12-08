@@ -25,6 +25,7 @@ import {
   TrendingDown,
   TrendingUp,
   UserPlus,
+  UserX,
   Wallet,
   X,
 } from 'lucide-react';
@@ -32,7 +33,7 @@ import { api, formatINR, getStoredToken, setStoredToken } from './api.js';
 import { getTranslations, LANGUAGES } from './i18n.js';
 import { DailyCashflowChart, OutflowBreakdownCard } from './components/Charts.jsx';
 import { AISavingsBrain } from './components/AISavingsBrain.jsx';
-import { AISettingsModal, ProfileModal } from './components/Modals.jsx';
+import { AISettingsModal, DeleteAccountModal, ProfileModal } from './components/Modals.jsx';
 import { AuthScreen } from './components/AuthScreen.jsx';
 import { AdminPanel } from './components/AdminPanel.jsx';
 
@@ -114,6 +115,7 @@ export default function App() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -191,6 +193,12 @@ export default function App() {
     setDashboard(null);
     setSelectedProfileId(null);
     setAutoFixRequest(null);
+  }
+
+  async function handleDeleteOwnAccount(password) {
+    await api.deleteMyAccount(password);
+    setDeleteAccountOpen(false);
+    handleLogout();
   }
 
   function handleSelectPreset(type, preset) {
@@ -539,6 +547,15 @@ export default function App() {
                 <span>{aiConfig?.isConfigured ? t.openAiReady : 'Smart Rules'}</span>
               </span>
             )}
+
+            <button
+              onClick={() => setDeleteAccountOpen(true)}
+              className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-rose-500/60 text-xs text-slate-300 hover:text-rose-300 inline-flex items-center gap-1.5 cursor-pointer"
+              title="Delete my account"
+            >
+              <UserX className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Delete Account</span>
+            </button>
 
             <button
               onClick={handleLogout}
@@ -1421,6 +1438,26 @@ export default function App() {
           onSave={handleSaveAISettings}
         />
       )}
+
+      <DeleteAccountModal
+        isOpen={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        user={user}
+        onConfirmDelete={handleDeleteOwnAccount}
+      />
+
+      <footer className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 text-center text-[11px] text-slate-500">
+        BachatBrain AI · Owned & Built by{' '}
+        <a
+          href="https://digitalmasw.com"
+          target="_blank"
+          rel="noreferrer"
+          className="text-emerald-400 hover:underline font-medium"
+        >
+          Team DigitalMasW
+        </a>{' '}
+        (digitalmasw.com)
+      </footer>
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 bg-emerald-500 text-slate-950 font-semibold text-xs px-4 py-2.5 rounded-xl shadow-xl">

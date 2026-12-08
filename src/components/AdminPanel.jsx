@@ -118,7 +118,7 @@ export function AdminPanel({ month, currentUserId, onOpenAISettings }) {
         <div>
           <div className="inline-flex items-center gap-1.5 text-amber-300 text-xs font-semibold uppercase tracking-wider">
             <Shield className="w-4 h-4" />
-            Admin Control Panel · Full Platform Visibility
+            Admin Control Panel · Storage: {data.storage === 'mongodb' ? 'MongoDB Atlas (Persistent)' : 'Local SQLite'}
           </div>
           <h2 className="text-xl font-bold text-white mt-1">
             Monitor All Registered Users, Cashflows, Alerts & AI Chats

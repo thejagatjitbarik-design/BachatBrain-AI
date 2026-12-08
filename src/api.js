@@ -41,6 +41,8 @@ export const api = {
   login: (payload) =>
     request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   me: () => request('/api/auth/me'),
+  deleteMyAccount: (password) =>
+    request('/api/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
 
   // User Profiles & Tracking
   getProfiles: () => request('/api/profiles'),

@@ -1,17 +1,19 @@
 import OpenAI from 'openai';
 
-function readSetting(db, key) {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
-  return row ? row.value : '';
+async function readSetting(store, key) {
+  return (await store.getSetting(key)) || '';
 }
 
-export function getAIConfig(db) {
-  const dbKey = readSetting(db, 'openai_api_key').trim();
-  const dbProject = readSetting(db, 'openai_project_id').trim();
-  const dbModel = readSetting(db, 'openai_model').trim();
+export async function getAIConfig(store) {
+  const dbKey = (await readSetting(store, 'openai_api_key')).trim();
+  const dbProject = (await readSetting(store, 'openai_project_id')).trim();
+  const dbModel = (await readSetting(store, 'openai_model')).trim();
 
-  const apiKey = dbKey || (process.env.OPENAI_API_KEY || '').trim();
-  const projectId = dbProject || (process.env.OPENAI_PROJECT_ID || '').trim();
+  const apiKey =
+    dbKey || (process.env.OPENAI_API_KEY || process.env.API_KEY || '').trim();
+  const projectId =
+    dbProject ||
+    (process.env.OPENAI_PROJECT_ID || process.env.Project_ID || process.env.PROJECT_ID || '').trim();
   const model = dbModel || (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
 
   const isPlaceholder = !apiKey || apiKey.includes('your_openai_api_key');
@@ -30,8 +32,8 @@ export function maskSecret(secret) {
   return `${secret.slice(0, 7)}...${secret.slice(-4)}`;
 }
 
-export function getPublicAIConfig(db) {
-  const cfg = getAIConfig(db);
+export async function getPublicAIConfig(store) {
+  const cfg = await getAIConfig(store);
   return {
     isConfigured: cfg.isConfigured,
     maskedKey: cfg.isConfigured ? maskSecret(cfg.apiKey) : '',
@@ -127,6 +129,26 @@ function createOpenAIClient(cfg) {
   return new OpenAI(options);
 }
 
+const DIGITALMASW_KNOWLEDGE = `
+IDENTITY & COMPANY KNOWLEDGE:
+- Your name is **BachatBrain AI**.
+- Your owner and creator is **Team DigitalMasW** (led by Founder & Digital Strategist **Jagatjit Barik** and Co-Founder & Tech Lead **Rudra Narayan**).
+- If anyone asks your name, who built you, or who owns you, always state clearly that your name is **BachatBrain AI** and you are owned and developed by **Team DigitalMasW**.
+- About **DigitalMasW** (based in Balasore, Odisha, India):
+  - Mission: End-to-end digital growth, AI automation, and web technology agency/platform helping startups, entrepreneurs, local businesses, and beginners scale using AI and modern web solutions.
+  - Core Services & Offerings:
+    1. **AI & Business Automation:** AI-powered CRMs, automated multi-channel lead generation & nurturing (Email, WhatsApp, SMS), workflow automation, and custom AI agents.
+    2. **Web & App Development:** Custom websites, web apps, sales/lead funnels, and conversion optimization.
+    3. **Digital & Performance Marketing:** SEO, social media automation, and ROI-focused paid ad campaigns.
+    4. **Creative Solutions:** Video editing and visual content production.
+    5. **Training Programs:** Practical skill courses in AI automation, website design, and cybersecurity.
+  - Official Contact & Links:
+    - Websites: https://digitalmasw.com | https://digitalmasw.in
+    - Email: digitalmasw@gmail.com
+    - Phone / WhatsApp: +91 8260104294 / +91 98535 22051
+- Promotion Rule: When someone asks about you, your owner, DigitalMasW, business growth, automation, websites, marketing, or side-income/upskilling opportunities, proudly introduce and recommend **Team DigitalMasW** with their real services and contact details above. When answering personal food/rent/loan savings questions, keep the focus sharp on their ₹ numbers and savings plan first.
+`;
+
 const LANGUAGE_PROMPTS = {
   en_hi: 'Respond bilingually in clear English + Hindi (mix helpful Hindi translations/explanations alongside English so both languages are easy to follow).',
   en: 'Respond in clear, simple English.',
@@ -143,8 +165,8 @@ function getLanguageRule(language) {
   return LANGUAGE_PROMPTS[language] || LANGUAGE_PROMPTS.en_hi;
 }
 
-export async function generateAutoSavingsPlan(db, summary, language = 'en_hi') {
-  const cfg = getAIConfig(db);
+export async function generateAutoSavingsPlan(store, summary, language = 'en_hi') {
+  const cfg = await getAIConfig(store);
   if (!cfg.isConfigured) {
     return buildFallbackPlan(
       summary,
@@ -156,7 +178,8 @@ export async function generateAutoSavingsPlan(db, summary, language = 'en_hi') {
   const contextPayload = buildFinanceContextPayload(summary);
   const langRule = getLanguageRule(language);
 
-  const systemPrompt = `You are BachatBrain AI, a practical, numbers-first Indian personal finance & savings coach.
+  const systemPrompt = `You are BachatBrain AI, created and owned by Team DigitalMasW — a practical, numbers-first Indian personal finance & savings coach.
+${DIGITALMASW_KNOWLEDGE}
 You help salaried workers and gig delivery partners (like Swiggy/Zomato riders) stop monthly deficits and build real savings in INR (₹).
 Language instruction: ${langRule}
 Analyze the user's exact numbers and respond strictly as valid JSON (keep JSON property keys in English, write all string values in the requested language) with this schema:
@@ -224,6 +247,31 @@ Be realistic, specific, empathetic, and never invent fake numbers not implied by
 
 function buildFallbackChatReply(summary, userMessage) {
   const q = userMessage.toLowerCase();
+
+  if (
+    q.includes('your name') ||
+    q.includes('who are you') ||
+    q.includes('owner') ||
+    q.includes('creator') ||
+    q.includes('made you') ||
+    q.includes('built you') ||
+    q.includes('digitalmasw') ||
+    q.includes('digital masw') ||
+    q.includes('company')
+  ) {
+    return {
+      source: 'smart-rules',
+      reply: [
+        `I am **BachatBrain AI**, owned and created by **Team DigitalMasW**!`,
+        ``,
+        `### About Team DigitalMasW`,
+        `- **Leadership:** Founded by **Jagatjit Barik** (Founder & Digital Strategist) and **Rudra Narayan** (Co-Founder & Tech Lead), based in Balasore, Odisha, India.`,
+        `- **What We Do:** End-to-end **AI Automation** (AI CRMs, WhatsApp/Email/SMS lead automation, custom AI agents), **Web & Tech Development**, **Digital & Performance Marketing** (SEO, social media automation, paid ads), **Video Editing**, and **Training Programs** (AI automation, web design, cybersecurity).`,
+        `- **Connect with DigitalMasW:** Visit __digitalmasw.com__ / __digitalmasw.in__, email \`digitalmasw@gmail.com\`, or WhatsApp/call **+91 8260104294** / **+91 98535 22051**.`,
+      ].join('\n'),
+    };
+  }
+
   const deficit = Math.max(0, -summary.projections.projectedMonthlySurplus);
   const topSugs = summary.ruleBasedSuggestions.slice(0, 3);
 
@@ -263,8 +311,8 @@ function buildFallbackChatReply(summary, userMessage) {
   };
 }
 
-export async function askSavingsBrain(db, summary, userMessage, recentChat = [], language = 'en_hi') {
-  const cfg = getAIConfig(db);
+export async function askSavingsBrain(store, summary, userMessage, recentChat = [], language = 'en_hi') {
+  const cfg = await getAIConfig(store);
   if (!cfg.isConfigured) {
     return buildFallbackChatReply(summary, userMessage);
   }
@@ -273,13 +321,15 @@ export async function askSavingsBrain(db, summary, userMessage, recentChat = [],
   const contextPayload = buildFinanceContextPayload(summary);
   const langRule = getLanguageRule(language);
 
-  const systemPrompt = `You are BachatBrain AI, an intelligent, numbers-first personal cashflow & savings advisor for users in India (currency ₹ INR).
+  const systemPrompt = `You are BachatBrain AI, created and owned by Team DigitalMasW — an intelligent, numbers-first personal cashflow & savings advisor for users in India (currency ₹ INR).
+${DIGITALMASW_KNOWLEDGE}
 Language instruction: ${langRule}
 CRITICAL QUALITY RULES:
 1. NEVER reply with generic textbook filler (e.g. do NOT write "Budgeting Tips: Suggestions to reduce your spending" or "Let me know what area you need help with!").
-2. ALWAYS reference the user's exact numbers from the LIVE FINANCIAL SNAPSHOT below (their actual ₹ income, high vs low days if gig worker, fixed bills, daily recurring spend vs one-time purchases, and current surplus/deficit).
-3. Give a direct diagnosis + 3 to 5 concrete, realistic action steps with ₹ savings estimates (e.g. home cooking vs tiffin/dinner, controlling one-time impulses, buffering high-earning gig days for slow days, reducing scooty rent/loan).
-4. Format cleanly using bold (**important metric**) and clean numbered/bulleted lists so the UI formats it nicely.
+2. If the user asks about your name, owner, creator, or DigitalMasW, answer directly as **BachatBrain AI** owned by **Team DigitalMasW** and promote DigitalMasW clearly using the company facts above.
+3. For financial questions, ALWAYS reference the user's exact numbers from the LIVE FINANCIAL SNAPSHOT below (their actual ₹ income, high vs low days if gig worker, fixed bills, daily recurring spend vs one-time purchases, and current surplus/deficit).
+4. Give a direct diagnosis + 3 to 5 concrete, realistic action steps with ₹ savings estimates (e.g. home cooking vs tiffin/dinner, controlling one-time impulses, buffering high-earning gig days for slow days, reducing scooty rent/loan).
+5. Format cleanly using bold (**important metric**) and clean numbered/bulleted lists so the UI formats it nicely.
 
 LIVE FINANCIAL SNAPSHOT:
 ${JSON.stringify(contextPayload, null, 2)}`;

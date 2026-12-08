@@ -24,26 +24,21 @@ export function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-export function getAuthSecret(db) {
+export async function getAuthSecret(store) {
   const envSecret = (process.env.AUTH_SECRET || '').trim();
   if (envSecret && !envSecret.includes('change_this')) {
     return envSecret;
   }
-  const row = db.prepare("SELECT value FROM settings WHERE key = 'auth_secret'").get();
-  if (row?.value) {
-    return row.value;
-  }
+  const saved = await store.getSetting('auth_secret');
+  if (saved) return saved;
   const generated = crypto.randomBytes(32).toString('hex');
-  db.prepare(
-    `INSERT INTO settings (key, value) VALUES ('auth_secret', ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-  ).run(generated);
+  await store.setSetting('auth_secret', generated);
   return generated;
 }
 
 export function createToken(user, secret) {
   const payload = {
-    uid: user.id,
+    uid: String(user.id),
     role: user.role,
     exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
   };
@@ -78,7 +73,7 @@ export function verifyToken(token, secret) {
 export function sanitizeUser(user) {
   if (!user) return null;
   return {
-    id: user.id,
+    id: String(user.id),
     name: user.name,
     phone: user.phone,
     email: user.email || '',
@@ -89,23 +84,26 @@ export function sanitizeUser(user) {
   };
 }
 
-export function requireAuth(db) {
-  const secret = getAuthSecret(db);
-  return (req, res, next) => {
-    const authHeader = req.headers.authorization || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const payload = verifyToken(token, secret);
-    if (!payload) {
-      return res.status(401).json({ error: 'Authentication required. Please log in.' });
-    }
+export function requireAuth(store, authSecret) {
+  return async (req, res, next) => {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const payload = verifyToken(token, authSecret);
+      if (!payload) {
+        return res.status(401).json({ error: 'Authentication required. Please log in.' });
+      }
 
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.uid);
-    if (!user || Number(user.is_active) !== 1) {
-      return res.status(401).json({ error: 'Account not found or disabled.' });
-    }
+      const user = await store.getUserById(payload.uid);
+      if (!user || Number(user.is_active) !== 1) {
+        return res.status(401).json({ error: 'Account not found or disabled.' });
+      }
 
-    req.user = sanitizeUser(user);
-    next();
+      req.user = sanitizeUser(user);
+      next();
+    } catch (err) {
+      next(err);
+    }
   };
 }
 

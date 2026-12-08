@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { initDatabase, formatYearMonth } from '../db.js';
+import { formatYearMonth } from '../db.js';
+import { createStore } from '../store.js';
 import { computeProfileAnalytics } from '../analytics.js';
+import { askSavingsBrain } from '../aiAdvisor.js';
 import { createApp } from '../app.js';
 
 test('Scenario A (Salaried ₹20k, ₹18.4k fixed, ₹280/day food) triggers overspend & deficit alerts', () => {
@@ -134,14 +136,15 @@ test('One-time expenses are counted once and mid-month high/low gig days project
   assert.equal(summary.projections.projectedMonthlySurplus, 14371);
 });
 
-test('Zero-seed database, user registration/isolation, CSV export, and Admin Panel work end-to-end', async () => {
-  const db = initDatabase(':memory:');
-  const app = createApp(db);
+test('Zero-seed database, user registration/isolation, CSV export, Admin Panel, and self-delete work end-to-end', async () => {
+  const store = await createStore({ dbPath: ':memory:' });
+  const app = await createApp(store);
 
   // Verify clean database starts with zero demo entries or bills
-  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM fixed_expenses').get().c, 0);
-  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM daily_entries').get().c, 0);
-  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'user'").get().c, 0);
+  const diag = await store.getDiagnosticsCount();
+  assert.equal(diag.fixedExpenses, 0);
+  assert.equal(diag.dailyEntries, 0);
+  assert.equal(diag.regularUsers, 0);
 
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -294,8 +297,74 @@ test('Zero-seed database, user registration/isolation, CSV export, and Admin Pan
     const inspectA = await inspectARes.json();
     assert.equal(inspectA.profiles[0].summary.fixedExpenses.length, 1);
     assert.equal(inspectA.profiles[0].entries.length, 1);
+
+    // 5. User B deletes their own account (wrong password rejected, right password succeeds)
+    const badDelRes = await fetch(`${baseUrl}/api/auth/me`, {
+      method: 'DELETE',
+      headers: headersB,
+      body: JSON.stringify({ password: 'wrong' }),
+    });
+    assert.equal(badDelRes.status, 401);
+
+    const goodDelBRes = await fetch(`${baseUrl}/api/auth/me`, {
+      method: 'DELETE',
+      headers: headersB,
+      body: JSON.stringify({ password: 'pass1234' }),
+    });
+    assert.equal(goodDelBRes.status, 200);
+
+    const afterDelB = await fetch(`${baseUrl}/api/auth/me`, { headers: headersB });
+    assert.equal(afterDelB.status, 401);
+
+    // 6. Admin can also delete their own account with password confirmation
+    const adminSelfDelRes = await fetch(`${baseUrl}/api/auth/me`, {
+      method: 'DELETE',
+      headers: headersAdmin,
+      body: JSON.stringify({ password: process.env.ADMIN_PASSWORD || 'Admin@1234' }),
+    });
+    assert.equal(adminSelfDelRes.status, 200);
   } finally {
     await new Promise((resolve) => server.close(resolve));
-    db.close();
+    await store.close();
+  }
+});
+
+test('AI identity & Team DigitalMasW knowledge returns accurate brand info', async () => {
+  const store = await createStore({ dbPath: ':memory:' });
+  // Ensure offline deterministic mode for test by creating minimal mock store with empty key
+  const mockStore = {
+    getSetting: async () => '',
+  };
+  const summary = computeProfileAnalytics({
+    profile: {
+      id: '1',
+      slug: 'u1',
+      name: 'User',
+      role_label: 'Job',
+      income_mode: 'salaried',
+      monthly_salary: 20000,
+      daily_income_target: 0,
+      savings_goal_monthly: 2000,
+    },
+    fixedExpenses: [],
+    dailyEntries: [],
+    targetMonth: '2026-12',
+  });
+
+  // Temporarily clear env key inside test scope to exercise deterministic DigitalMasW reply
+  const prevKey = process.env.OPENAI_API_KEY;
+  const prevAlias = process.env.API_KEY;
+  process.env.OPENAI_API_KEY = '';
+  process.env.API_KEY = '';
+  try {
+    const res = await askSavingsBrain(mockStore, summary, 'What is your name and who is your owner DigitalMasW?');
+    assert.ok(res.reply.includes('BachatBrain AI'));
+    assert.ok(res.reply.includes('Team DigitalMasW'));
+    assert.ok(res.reply.includes('Jagatjit Barik'));
+    assert.ok(res.reply.includes('digitalmasw.com'));
+  } finally {
+    process.env.OPENAI_API_KEY = prevKey;
+    process.env.API_KEY = prevAlias;
+    await store.close();
   }
 });
